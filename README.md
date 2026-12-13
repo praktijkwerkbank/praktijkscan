@@ -111,6 +111,7 @@ Werkt met Google Chrome, Chromium, Brave of Edge op je computer. Zonder die brow
 | `afzender.json` (zelf maken) | Je eigen naam, foto, mailadres en uitnodiging (of een pitch voor je eigen aanbod) onderaan pagina 3 |
 | `assets/` | Lettertypes (Archivo en Instrument Sans, beide SIL Open Font License 1.1, tekst in `assets/OFL.txt`) en het merkteken van Praktijkwerkbank als svg |
 | `LICENSE`, `LICENSE-MIT` | De licenties: CC BY 4.0 voor de teksten, MIT voor de scripts |
+| `BOUWPAKKET.md` | Wat dit is en wie waarvoor verantwoordelijk is: een skill die je zelf gebruikt, zoals hij is, zonder garantie |
 | `CHANGELOG.md`, `SECURITY.md` | Wat er per versie veranderde, en hoe je een beveiligingsprobleem meldt |
 
 ## Licentie en naamsvermelding
@@ -128,6 +129,8 @@ Waarom twee licenties: Creative Commons is gemaakt voor tekst en raadt zijn lice
 > Gebaseerd op de Praktijkscan van Jens Kemna (Praktijkwerkbank, praktijkwerkbank.nl), licentie CC BY 4.0. Aangepast door [jouw naam].
 
 Laat de laatste zin weg als je niets hebt veranderd. De skill doet het zelf ook: elke volledige scan eindigt met één regel naamsvermelding. Bij losse vragen niet. Neem je alleen de scripts over, laat dan de copyrightregel uit `LICENSE-MIT` staan.
+
+**Zoals het is.** De skill en de scripts komen zonder garantie en zonder helpdesk; wat jij of Claude verandert, is jouw verantwoordelijkheid. Lees `BOUWPAKKET.md`.
 
 **Naam en logo.** De naam Praktijkwerkbank en het merkteken (`assets/merk.svg`, ook bovenaan elke pagina van de pdf) vallen niet onder de vrije licentie. Ze mogen blijven staan in de skill en in de rapporten die je ermee maakt. Je mag ze niet gebruiken als naam of logo van je eigen product of bedrijf. Maak je een eigen versie, geef die dan een eigen naam en een eigen merkteken, en vermeld de bron.
 

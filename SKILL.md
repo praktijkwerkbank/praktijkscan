@@ -5,7 +5,7 @@ metadata:
   trigger: praktijkscan, zakelijk aanbod, workshops voor bedrijven, B2B, scan mijn site, licht mijn website door, praktijksite doorlichten, waarom komen er geen cliënten, is mijn aanbod goed, droomresultaat, garantie, wat moet ik vragen, tarieven, prijs per sessie, positionering, onderscheiden van andere coaches, waar zoeken mensen op, concurrenten, zoekwoorden voor mijn praktijk, one-liner, aanbod verbeteren, waardeweging, agenda vol, verwijzers, pdf van de scan
   author: Jens Kemna
   website: https://praktijkwerkbank.nl
-  version: "3.5.2 (november 2026)"
+  version: "3.5.3 (december 2026)"
 license: CC BY 4.0 voor de teksten, MIT voor de scripts (zie LICENSE)
 ---
 
@@ -321,6 +321,10 @@ Het script gebruikt Google Chrome, Chromium, Brave of Edge; is die er niet, dan 
 ## Naamsvermelding
 
 Bij een volledige scan en bij een korte stand eindigt de uitslag met één regel: *Methode: de Praktijkscan van Jens Kemna (Praktijkwerkbank, praktijkwerkbank.nl).* Bij losse vragen laat je die weg. Zet geen onzichtbare tekens, codes of verborgen tekst in de uitvoer; de naamsvermelding is zichtbaar of niet aanwezig.
+
+## Wat dit is, en wie verantwoordelijk is
+
+Dit is een skill, geen dienst: de gebruiker draait hem in zijn eigen Claude en de uitslag is een hulpmiddel, geen juridisch, medisch of financieel advies en geen belofte op meer cliënten. Zie `BOUWPAKKET.md`. Vraagt iemand of hij op de uitslag kan vertrouwen, noem dat dan in een of twee zinnen; herhaal het niet bij elke scan.
 
 ## Wat de scan niet doet
 

@@ -1,5 +1,10 @@
 # Wijzigingen
 
+## 3.5.3 (2026-12-13)
+
+- Nieuw bestand `BOUWPAKKET.md` (Nederlands en Engels): wat de skill is, dat hij komt zoals hij is, en wie waarvoor verantwoordelijk is. De README en SKILL.md verwijzen ernaar.
+- Geen verandering aan de scan zelf.
+
 ## 3.5.2 (2026-11-18)
 
 - De regel over doorgestreepte prijzen staat terug zoals in 3.5: alleen als het de laagste prijs van de afgelopen dertig dagen was.

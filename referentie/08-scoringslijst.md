@@ -1,6 +1,6 @@
 # De scoringslijst: twaalf bouwstenen, vijf vragen per bouwsteen
 
-Praktijkscan van Jens Kemna, praktijkwerkbank.nl, CC BY 4.0. Versie 3.5.4 (december 2026). De eerste acht bouwstenen volgen het denken van Alex Hormozi over waarde en een aanbod dat je niet kunt vergelijken, in eigen woorden en binnen de grenzen van zorg en welzijn.
+Praktijkscan van Jens Kemna, praktijkwerkbank.nl, CC BY 4.0. Versie 3.5.5 (december 2026). De eerste acht bouwstenen volgen het denken van Alex Hormozi over waarde en een aanbod dat je niet kunt vergelijken, in eigen woorden en binnen de grenzen van zorg en welzijn.
 
 ## Eerst: voor wie verkoopt deze praktijk?
 

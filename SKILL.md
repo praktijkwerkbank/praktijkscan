@@ -5,7 +5,7 @@ metadata:
   trigger: praktijkscan, zakelijk aanbod, workshops voor bedrijven, B2B, scan mijn site, licht mijn website door, praktijksite doorlichten, waarom komen er geen cliënten, is mijn aanbod goed, droomresultaat, garantie, wat moet ik vragen, tarieven, prijs per sessie, positionering, onderscheiden van andere coaches, waar zoeken mensen op, concurrenten, zoekwoorden voor mijn praktijk, one-liner, aanbod verbeteren, waardeweging, agenda vol, verwijzers, pdf van de scan
   author: Jens Kemna
   website: https://praktijkwerkbank.nl
-  version: "3.5.4 (december 2026)"
+  version: "3.5.5 (december 2026)"
 license: CC BY 4.0 voor de teksten, MIT voor de scripts (zie LICENSE)
 ---
 

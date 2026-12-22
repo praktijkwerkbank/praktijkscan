@@ -4,7 +4,7 @@
 
 De Praktijkscan is een Claude skill: instructies plus een paar hulpscripts waarmee jij, samen met Claude, een website en aanbod doorlicht. Het is geen dienst en geen software die Praktijkwerkbank of Jens Kemna voor je draait of beheert.
 
-- **Jij bouwt en gebruikt het, het is van jou.** De skill draait in jouw Claude, op jouw computer. Praktijkwerkbank en Jens Kemna hebben er geen toegang toe en er gaan geen gegevens naar hen.
+- **Jij bouwt en gebruikt het, het is van jou.** De skill draait in jouw eigen Claude-account. Wat je typt gaat naar Anthropic, de maker van Claude, en niet naar Praktijkwerkbank of Jens Kemna. Praktijkwerkbank en Jens Kemna hebben er geen toegang toe en er gaan geen gegevens naar hen.
 - **Een scan is een mening, geen oordeel.** De uitslag is een hulpmiddel om naar een site te kijken. Lees hem na voordat je hem deelt of er een besluit op neemt.
 - **Bekijk de bestanden eerst.** Anthropic raadt aan skills alleen te installeren uit een bron die je vertrouwt, en de bestanden en scripts eerst na te lopen. Dat geldt ook voor deze skill.
 - **Zoals het is.** Geen garantie dat het foutloos, volledig of veilig is, of dat het werkt op jouw computer, hosting of account. Geen helpdesk en geen vaste reactietijd.
@@ -23,7 +23,7 @@ De Praktijkscan is een Claude skill: instructies plus een paar hulpscripts waarm
 
 The Praktijkscan is a Claude skill: instructions plus a few helper scripts with which you, together with Claude, review a website and offer. It is not a service, and not software that Praktijkwerkbank or Jens Kemna runs or manages for you.
 
-- **You build and use it, it is yours.** The skill runs in your Claude, on your computer. Praktijkwerkbank and Jens Kemna have no access to it, and no data goes to them.
+- **You build and use it, it is yours.** The skill runs in your own Claude account. What you type goes to Anthropic, the maker of Claude, and not to Praktijkwerkbank or Jens Kemna. Praktijkwerkbank and Jens Kemna have no access to it, and no data goes to them.
 - **A scan is an opinion, not a verdict.** Read the result before you share it or decide on it.
 - **Look at the files first.** Anthropic advises installing skills only from a source you trust, and reviewing the files and scripts first. That applies to this skill too.
 - **As is.** No guarantee that it is free of errors, complete or secure, or that it works on your computer, hosting or account. No helpdesk and no guaranteed response time.

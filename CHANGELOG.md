@@ -1,5 +1,9 @@
 # Wijzigingen
 
+## 3.5.5 (22 december 2026)
+
+- `BOUWPAKKET.md` zegt nu eerlijk waar je invoer heen gaat: de skill draait in jouw eigen Claude-account en wat je typt gaat naar Anthropic, de maker van Claude, niet naar Praktijkwerkbank of Jens Kemna. Er stond "op jouw computer". Aan de skill zelf verandert niets.
+
 ## 3.5.4 (22 december 2026)
 
 - De pdf wijst de juiste kop en plek aan als de reden ook een andere variant noemt, zoals "de tweede, omdat de eerste te breed is". Is niet te zien welke je bedoelt, dan krijg je een melding.

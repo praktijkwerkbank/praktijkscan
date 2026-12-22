@@ -2,7 +2,7 @@
 """
 Maakt van een Praktijkscan-uitslag (markdown) een opgemaakte pdf in de stijl van Praktijkwerkbank.
 
-Onderdeel van de Praktijkscan van Jens Kemna (praktijkwerkbank.nl). Versie 3.5.4.
+Onderdeel van de Praktijkscan van Jens Kemna (praktijkwerkbank.nl). Versie 3.5.5.
 Licentie van dit script: MIT, zie LICENSE-MIT in de hoofdmap. De teksten van de skill vallen onder CC BY 4.0.
 
 De pdf heeft vier pagina's (drie met --kort, of als de uitslag geen plek en geen kop bevat):

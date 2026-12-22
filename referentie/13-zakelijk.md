@@ -61,7 +61,7 @@ Kopers zoeken op de dienst plus "bedrijf", "bedrijven", "medewerkers", "team", "
 
 Eén knop met wat de koper krijgt en wanneer: "Plan een belafspraak van 15 minuten" of "Vraag een voorstel aan, binnen twee werkdagen in je mail". Een formulier van hoogstens vijf velden (organisatie, naam, mail, telefoon, vraag). Na een offerte volgt binnen een week een vriendelijke nabelafspraak; een offerte zonder opvolging is de duurste fout in zakelijke verkoop.
 
-## Twee dingen die vaak vergeten worden
+## Vier dingen die vaak vergeten worden
 
 - **Algemene voorwaarden voor een zakelijke opdrachtgever.** Veel praktijken gebruiken voorwaarden die voor particuliere cliënten geschreven zijn, met de zorgverzekeraar erin. Een inkoper leest ze wel. Lees ze altijd, en zet het bij "Stuk of slordig" als ze voor particulieren geschreven zijn of de site tegenspreken ("we garanderen geen resultaat" naast een review met "gegarandeerd").
 - **Oude pagina's met oude prijzen.** Zakelijke sites groeien per workshop; oude versies blijven vaak vindbaar met andere bedragen. Een koper die twee prijzen vindt, belt niet. Loop de sitemap na.

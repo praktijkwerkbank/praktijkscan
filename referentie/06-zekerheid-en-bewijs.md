@@ -48,7 +48,17 @@ Vier vragen, na afloop van elk traject, altijd dezelfde:
 3. Wat is er nu concreet anders, in je dagelijks leven?
 4. Wat zou je zeggen tegen iemand die twijfelt?
 
-Vraag toestemming voor voornaam en situatie; herleidbare verhalen zonder instemming mogen niet. Een startende praktijk haalt de eerste ervaringen op door drie tot vijf mensen uit het netwerk een gereduceerd traject aan te bieden in ruil voor een eerlijke reactie met voornaam. Nooit voorbeeldtestimonials schrijven die als echt gelezen kunnen worden; markeer voorbeeldtekst als `[VOORBEELD]`.
+Vraag toestemming voor voornaam en situatie; herleidbare verhalen zonder instemming mogen niet. Een startende praktijk haalt de eerste ervaringen op bij de eerste drie tot vijf mensen die een traject afronden. Vraag ze allemaal, ook wie minder tevreden is, en zeg erbij dat het vrijblijvend is. Spreek het tarief af zonder iets over een reactie te zeggen: nooit korting of iets anders in ruil voor een ervaring of een review, want dan is hij niet meer eerlijk en bij Google is het verboden. Nooit voorbeeldtestimonials schrijven die als echt gelezen kunnen worden; markeer voorbeeldtekst als `[VOORBEELD]`.
+
+### Eerlijk om een recensie vragen
+
+Een recensie op Google of een ander platform is iets anders dan een ervaring op de eigen site. Daar gelden de regels van het platform, en Google verbiedt recensies die zijn beloond met korting, gratis diensten of iets anders. Ook een negatieve recensie laten aanpassen in ruil voor iets mag niet (Google Maps-beleid "Prohibited & restricted content", gecontroleerd 22 december 2026). Google verwijdert zulke recensies en kan ook het profiel beperken, bijvoorbeeld zodat het een tijd geen nieuwe recensies krijgt. Verbiedt of ontraadt je beroepscode cliëntreviews, vraag er dan niet om.
+
+1. **Eén vast moment voor iedereen.** Kies het moment waarop het verschil voelbaar is (zie `12-na-de-eerste-afspraak.md`) en vraag het dan aan iedereen. Dus ook aan wie minder tevreden lijkt, anders kies je alleen de fans uit.
+2. **Geen beloning, geen voorwaarde, geen sterren noemen.** "Wil je in een paar zinnen opschrijven hoe het voor je was?" en de directe link naar het profiel. Niet "een vijf-sterrenrecensie zou me enorm helpen".
+3. **Eén herinnering, daarna stoppen.** Een week later één keer, en wie niet reageert, vraag je het niet nog eens.
+4. **Reageren op een recensie, ook een negatieve.** Kort, rustig en zonder iets over het traject te zeggen. Bevestig zelfs niet dat iemand cliënt was; bij gevoelige onderwerpen als liefdesverdriet of psychische klachten is dat al te veel. Bied aan het persoonlijk te bespreken.
+5. **Houd per zin bij waar hij gebruikt mag worden.** Een register met de exacte zin, wie (voornaam of anoniem), datum, waar het mag (site, salespagina, advertentie, Instagram) en of inkorten mag. Trekt iemand toestemming in, dan haal je de zin overal weg.
 
 ### Waar bewijs hoort
 

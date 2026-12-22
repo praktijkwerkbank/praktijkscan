@@ -70,10 +70,10 @@ Na:
 
 **De drie dingen die het meest opleveren.**
 1. Kies de plek en zet hem bovenaan: kop "Blijf je hangen na je relatiebreuk? Hier leer je loslaten, ook met je lijf." Haal stress en groei van de homepage.
-2. Bouw één aanbod met een naam: "Loslaten in zes sessies", 495 euro (een starttarief; de 795 euro uit het voorbeeld hierboven is een gevestigde praktijk), met een nachtopname en een terugkomsessie, en zet het resultaat ernaast.
+2. Bouw één aanbod met een naam: "Loslaten in zes sessies", `[INVULLEN: je tarief]` (reken het uit met de som in `05`; op de site staat alleen een prijs per sessie), met een nachtopname en een terugkomsessie, en zet het resultaat ernaast.
 3. Maak de eerste stap klein en veilig: "Plan een gratis kennismaking van 20 minuten" met een boekingslink, en "geen klik na de eerste sessie, dan betaal je die niet".
 
-Bewijs komt daarna: vijf mensen uit het netwerk een gereduceerd traject aanbieden in ruil voor een eerlijke reactie met voornaam en situatie.
+Bewijs komt daarna: de eerste vijf mensen die het traject afronden allemaal vrijblijvend om een eerlijke reactie vragen, met toestemming voor voornaam en situatie. Er staat geen korting of beloning tegenover.
 
 ### Casus B: een fysiopraktijk met drie therapeuten
 

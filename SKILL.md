@@ -5,7 +5,7 @@ metadata:
   trigger: praktijkscan, zakelijk aanbod, workshops voor bedrijven, B2B, scan mijn site, licht mijn website door, praktijksite doorlichten, waarom komen er geen cliënten, is mijn aanbod goed, droomresultaat, garantie, wat moet ik vragen, tarieven, prijs per sessie, positionering, onderscheiden van andere coaches, waar zoeken mensen op, concurrenten, zoekwoorden voor mijn praktijk, one-liner, aanbod verbeteren, waardeweging, agenda vol, verwijzers, pdf van de scan
   author: Jens Kemna
   website: https://praktijkwerkbank.nl
-  version: "3.5.3 (december 2026)"
+  version: "3.5.4 (december 2026)"
 license: CC BY 4.0 voor de teksten, MIT voor de scripts (zie LICENSE)
 ---
 
@@ -53,7 +53,7 @@ Zie `referentie/00-intake.md`. Kort: de pagina's op telefoon en laptop, de pagin
 
 **Scan zonder praktijkhouder** (een site die je van buiten bekijkt, bijvoorbeeld in een workshop): sla de intakevragen over, zet de agenda op onbekend, scoor wat alleen de praktijkhouder weet als `?`, en zeg in "Wat je niet van mij moet aannemen" wat er daardoor ontbreekt. De score is dan een stand van de site, niet van de praktijk.
 
-**Bovenaan op de telefoon bekijken:** maak een schermafbeelding in telefoonstand met `python3 scripts/schermafbeelding.py https://www.jouwpraktijk.nl telefoon.png` (390 bij 844 punten; Mac of Linux met Chrome). Wat je daar zonder scrollen ziet, telt als "bovenaan". Gebruik niet Chrome zonder venster met alleen `--window-size=390,844`: dat rekent met een scherm van minstens 500 punten breed en snijdt de pagina rechts af, zodat je iets beoordeelt wat geen telefoon laat zien. Zonder terminal of op Windows: de telefoonweergave van de browser zelf (F12, het telefoonicoon), of vraag de praktijkhouder om een schermafbeelding van zijn telefoon. Meldt het script dat de pagina breder is dan het scherm, dan hoort dat bij "Stuk of slordig". Met `--heel` krijg je de hele pagina, handig om na te lezen wat een samenvatting mist.
+**Bovenaan op de telefoon bekijken:** maak een schermafbeelding in telefoonstand met `python3 scripts/schermafbeelding.py https://www.jouwpraktijk.nl telefoon.png` (390 bij 844 punten; Mac of Linux met Chrome). Wat je daar zonder scrollen ziet, telt als "bovenaan". Gebruik niet Chrome zonder venster met alleen `--window-size=390,844`: dat rekent met een scherm van minstens 500 punten breed en snijdt de pagina rechts af, zodat je iets beoordeelt wat geen telefoon laat zien. Zonder terminal of op Windows: de telefoonweergave van de browser zelf (F12, het telefoonicoon), of vraag de praktijkhouder om een schermafbeelding van zijn telefoon. Zegt het script "Geen schermafbeelding gemaakt", controleer dan eerst het adres; weigert de site het script (code 403), gebruik dan dezelfde telefoonweergave of een schermafbeelding van de praktijkhouder. Meldt het script dat de pagina breder is dan het scherm, dan hoort dat bij "Stuk of slordig". Met `--heel` krijg je de hele pagina, handig om na te lezen wat een samenvatting mist.
 
 Bewaar de schermafbeelding naast het markdown-bestand van de uitslag en noem hem in de kop (`Schermafbeelding: telefoon.png`): de pdf zet hem op pagina 1 naast een schets met de aanbevolen kop. Staat er een cookiemelding in beeld, dan is dat wat een nieuwe bezoeker ziet; laat hem staan en noem het.
 
@@ -155,7 +155,7 @@ Schrijf de uitslag in precies dit format. Het is de bron voor wat je in het gesp
 
 Website: [domein]
 Datum: [datum]
-Doelgroep: [particulier of zakelijk]
+Doelgroep: [particulier of zakelijk; betaalt een ander dan de cliënt zelf, zet dat er dan na een komma achter, hoogstens acht woorden, zoals "particulier, het UWV betaalt"]
 Gescoord: [het hoofdaanbod dat je scoorde, hoogstens tien woorden, zonder dubbele punt]
 Schermafbeelding: [bestandsnaam van de homepage op telefoonformaat, naast dit bestand]
 Agenda: [vol, leeg of onbekend, plus hooguit één korte zin]
@@ -247,7 +247,7 @@ Aanrader: [de eerste, tweede of derde, en waarom in hoogstens 15 woorden]
 Methode: de Praktijkscan van Jens Kemna (Praktijkwerkbank, praktijkwerkbank.nl).
 ```
 
-De opsomming onder "Voorstel voor de plek:", de citaatregels onder "Suggesties voor de kop" met de regel "Aanrader:", en de punten onder "Wat je niet van mij moet aannemen" komen op pagina 3 van de pdf. Houd je daar aan de vorm en de woordgrenzen; de rest van de onderbouwing is vrij.
+De opsomming onder "Voorstel voor de plek:", de citaatregels onder "Suggesties voor de kop" met de regel "Aanrader:", en de punten onder "Wat je niet van mij moet aannemen" komen op pagina 3 van de pdf. Houd je daar aan de vorm en de woordgrenzen; de rest van de onderbouwing is vrij. Zet in de hele uitslag elk punt, elke variant en elke kop op één regel en breek hem niet af.
 
 Regels voor de uitslag (In één zin, Bouwstenen, De drie dingen, Wat al werkt, Let op, Concurrentie):
 - **Gewone taal.** Schrijf zoals je het aan de praktijkhouder aan tafel zou uitleggen. Geen vaktermen als "boven de vouw", "conversie" of "CTA"; zeg "bovenaan, zonder te scrollen", "aanvragen" en "knop".
@@ -259,7 +259,7 @@ Regels voor de uitslag (In één zin, Bouwstenen, De drie dingen, Wat al werkt, 
 - **De score gaat over wat de site laat zien, niet over hoe goed de praktijk loopt.** Zeg dat erbij als je de score noemt, zeker bij een scan zonder intake.
 
 **In het gesprek** zet je de uitslag leesbaar neer, zonder de antwoordregel met j, n en ? (die is alleen voor het pdf-script):
-1. De naam, de doelgroep en de totaalscore met één zin wat hij betekent: "34 van 100: van de 59 vragen die ik kon controleren, kregen er al 20 een ja. Hier valt veel te winnen; begin bij de rode bouwstenen." Reken het zelf uit: het aantal ja gedeeld door het aantal gecontroleerde vragen, keer 100, afgerond.
+1. De naam, de doelgroep en de totaalscore met één zin wat hij betekent: "34 van 100: van de 59 vragen die ik kon controleren, kregen er al 20 een ja. Hier valt veel te winnen; begin bij de rode bouwstenen." Reken het zelf uit: het aantal ja gedeeld door het aantal gecontroleerde vragen, keer 100, afgerond. Kon je geen enkele vraag controleren, noem dan geen score en zeg dat de site niet te beoordelen was.
 2. In één zin.
 3. De twaalf bouwstenen als tabel per groep (A, B, C), met de kolommen Bouwsteen, Uitkomst en Wat ik zag. De uitkomst is "2 van 5, kan beter": 80 procent of meer ja is "staat goed", 40 tot 80 procent "kan beter", minder "pak dit aan".
 4. De drie dingen die het meest opleveren, elk met de korte uitleg en het voorbeeld.

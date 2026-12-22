@@ -138,4 +138,4 @@ Laat de laatste zin weg als je niets hebt veranderd. De skill doet het zelf ook:
 
 Verbeter je de skill, dan hoor ik dat graag: open een issue of een pull request op GitHub, of mail jens@praktijkwerkbank.nl. Een beveiligingsprobleem meld je besloten, zie `SECURITY.md`.
 
-Jens Kemna, november 2026.
+Jens Kemna, december 2026.

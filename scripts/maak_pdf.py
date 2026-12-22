@@ -2,7 +2,7 @@
 """
 Maakt van een Praktijkscan-uitslag (markdown) een opgemaakte pdf in de stijl van Praktijkwerkbank.
 
-Onderdeel van de Praktijkscan van Jens Kemna (praktijkwerkbank.nl). Versie 3.5.
+Onderdeel van de Praktijkscan van Jens Kemna (praktijkwerkbank.nl). Versie 3.5.4.
 Licentie van dit script: MIT, zie LICENSE-MIT in de hoofdmap. De teksten van de skill vallen onder CC BY 4.0.
 
 De pdf heeft vier pagina's (drie met --kort, of als de uitslag geen plek en geen kop bevat):
@@ -35,7 +35,6 @@ import datetime
 import html
 import json
 import math
-import mimetypes
 import os
 import re
 import shutil
@@ -165,6 +164,7 @@ PIJL = '<svg viewBox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6" fill="none" str
 
 
 def font_face():
+    """De lettertypen als data in de html zelf: zo staat er geen pad van deze computer in en ziet een ontvanger ze ook."""
     regels = []
     for naam, gewicht, bestand in [("Archivo", 500, "archivo-500.ttf"), ("Archivo", 700, "archivo-700.ttf"),
                                     ("Archivo", 800, "archivo-800.ttf"), ("Instrument Sans", 400, "instrument-sans-400.ttf"),
@@ -172,7 +172,7 @@ def font_face():
                                     ("Instrument Sans", 700, "instrument-sans-700.ttf")]:
         pad = ASSETS / bestand
         if pad.exists():
-            regels.append(f'@font-face{{font-family:"{naam}";font-weight:{gewicht};src:url("{pad.as_uri()}") format("truetype")}}')
+            regels.append(f'@font-face{{font-family:"{naam}";font-weight:{gewicht};src:url("data:font/ttf;base64,{base64.b64encode(pad.read_bytes()).decode()}") format("truetype")}}')
     return "\n".join(regels)
 
 
@@ -190,9 +190,64 @@ def inline(t):
     return t
 
 
-def lees(tekst):
+PUNT = re.compile(r"^\s*[-*]\s+")
+
+
+def inspring(r):
+    r = r.expandtabs(4)
+    return len(r) - len(r.lstrip())
+
+
+def loopt_door(vorige, r):
+    """Is deze regel zonder inspringen duidelijk het vervolg van de vorige? Alleen bij een kleine letter vooraan of een
+    komma aan het eind van de vorige regel; anders kan het net zo goed een nieuwe zin over iets anders zijn."""
+    return bool(re.match(r"\s*[(\"\u201c*_]*[a-zà-ÿ]", r)) or vorige.rstrip().endswith(",")
+
+
+def voeg_samen(regels, begint, wat, meldingen, los=False):
+    """Zet een punt dat over meer regels loopt weer op een regel. Een ingesprongen regel hoort bij het punt erboven. Wat
+    direct onder een punt staat en er niet duidelijk bij hoort, komt niet in de pdf en wordt gemeld. Met los=True geldt
+    dat voor alle tekst in de sectie die geen punt is."""
+    uit, punt, leeg = [], None, False
+    for r in regels:
+        s = r.strip()
+        if not s or s == ">":
+            leeg = True
+            uit.append(r)
+            continue
+        if begint(r):
+            uit.append(r)
+            punt, inspringing, leeg = len(uit) - 1, inspring(r), False
+            continue
+        if re.match(r"^(?:#|\||-{3,}$|[*_]*Methode:)", s):
+            punt = None
+            uit.append(r)
+            continue
+        opsomming = re.match(r"^(?:[-*+>\u2022]\s|\d+[.)]\s)", s)
+        if punt is not None and not opsomming and (inspring(r) > inspringing or (not leeg and loopt_door(uit[punt], r))):
+            uit[punt] = uit[punt].rstrip() + " " + s
+            leeg = False
+            continue
+        if meldingen is not None and (los or (punt is not None and not leeg)):
+            kort = s if len(s) <= 60 else s[:57].rstrip() + "..."
+            meldingen.append(f"{wat}: de regel '{kort}' staat los en komt niet in de pdf. Zet elk punt op een eigen regel, of laat de tweede regel van een punt inspringen.")
+        punt = None
+        uit.append(r)
+    return uit
+
+
+def lees_punten(regels, wat, meldingen):
+    """De punten van een sectie met alleen een opsomming."""
+    if not any(PUNT.match(r) for r in regels) and re.match(r"^\W*(?:geen|niets|n\.?v\.?t)\b", " ".join(regels).strip(), re.I):
+        return []
+    regels = voeg_samen(regels, PUNT.match, wat, meldingen, los=True)
+    return hoogstens([PUNT.sub("", r).strip() for r in regels if PUNT.match(r)], wat, meldingen)
+
+
+def lees(tekst, meldingen=None):
     data = {"titel": "", "meta": {}, "secties": {}}
     huidig = None
+    veld = None   # de regel erboven, als dat 'Agenda:' of 'Gescoord:' was
     for r in tekst.splitlines():
         if r.startswith("# ") and not data["titel"]:
             data["titel"] = re.sub(r"^Praktijkscan:\s*", "", r[2:].strip())
@@ -205,6 +260,14 @@ def lees(tekst):
             m = re.match(r"^(Website|Datum|Agenda|Doelgroep|Gescoord|Schermafbeelding)\s*:\s*(.+)$", r.strip())
             if m:
                 data["meta"][m.group(1).lower()] = m.group(2).strip()
+                veld = m.group(1).lower() if m.group(1) in ("Agenda", "Gescoord") else None
+            elif veld and r.strip() and not re.match(r"^\s*[A-Z]\w*\s*:", r):
+                if inspring(r) or loopt_door(data["meta"][veld], r):
+                    data["meta"][veld] += " " + r.strip()
+                elif meldingen is not None:
+                    meldingen.append(f"De regel '{r.strip()[:60]}' onder '{veld.capitalize()}:' staat los en komt niet in de pdf. Zet het op een regel.")
+            else:
+                veld = None
             continue
         data["secties"][huidig].append(r)
     return data
@@ -218,10 +281,18 @@ def sectie(data, *namen):
 
 
 def tabel(regels):
-    rijen = []
+    rijen, heel, open_rij = [], [], False
     for r in regels:
+        # een rij zonder rechte streep aan het eind loopt door op de volgende regel
+        if open_rij and r.strip() and not r.lstrip().startswith(("|", "#")):
+            heel[-1] = heel[-1].rstrip() + " " + r.strip()
+        else:
+            heel.append(r)
+        open_rij = heel[-1].lstrip().startswith("|") and not re.search(r"(?<!\\)\|\s*$", heel[-1])
+    for r in heel:
         if r.lstrip().startswith("|"):
-            cellen = [c.strip() for c in r.strip().strip("|").split("|")]
+            # een rechte streep met een schuine streep ervoor hoort bij de tekst, bijvoorbeeld in een paginatitel
+            cellen = [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", r.strip().strip("|"))]
             if cellen and all(re.fullmatch(r":?-{2,}:?", c) for c in cellen if c):
                 continue
             rijen.append(cellen)
@@ -271,7 +342,7 @@ def lees_bouwstenen(regels, meldingen=None):
         for b in BOUWSTENEN:
             doel = norm(b[1])
             if naam == doel or (len(naam) >= 4 and (doel.startswith(naam) or naam.startswith(doel) or doel[:6] == naam[:6])):
-                uit[b[1]] = {"tekens": lees_tekens(cellen[1], meldingen, b[1]), "zag": cellen[2] if len(cellen) > 2 else ""}
+                uit[b[1]] = {"tekens": lees_tekens(cellen[1], meldingen, b[1]), "zag": " | ".join(c for c in cellen[2:] if c)}
                 break
     return uit
 
@@ -295,43 +366,137 @@ def onder(data, *namen):
     return uit
 
 
-RANG = [("eerste", 0), ("tweede", 1), ("derde", 2), ("1", 0), ("2", 1), ("3", 2)]
+RANG = {"eerste": 0, "tweede": 1, "derde": 2, "vierde": 3, "vijfde": 4, "1": 0, "2": 1, "3": 2, "4": 3, "5": 4}
+RANGWOORD = "eerste|tweede|derde|vierde|vijfde"
+MEEST = 3   # zoveel varianten, dingen en punten passen er per onderdeel in de pdf
+
+
+def hoogstens(punten, wat, meldingen, meest=MEEST):
+    """Houdt de eerste punten over en meldt wat er niet in de pdf komt."""
+    if len(punten) > meest and meldingen is not None:
+        weg = len(punten) - meest
+        meldingen.append(f"{wat}: ik vond er {len(punten)} en de pdf toont er {meest}; {'de laatste valt' if weg == 1 else f'de laatste {weg} vallen'} "
+                         "weg. Zet de belangrijkste vooraan of voeg punten samen.")
+    return punten[:meest]
+
+
+def zonder_opmaak(t):
+    return re.sub(r"[*_`]", "", t).strip()
+
+
+def aanrader_regel(regel):
+    """De tekst achter 'Aanrader:', ook als de regel vetgedrukt is of met een opsommingsteken begint. Anders None."""
+    kaal = re.sub(r"^\s*(?:>\s*)?(?:[-*+\u2022]\s+|\d+[.)]\s+)?", "", regel)
+    m = re.match(r"^(?:(?:mijn|de|onze)\s+)?aanrader\s*:\s*(.*)$", zonder_opmaak(kaal), re.I)
+    return m.group(1).strip() if m else None
+
+
+def rang_vooraan(t):
+    """Begint de zin met de keuze ("de tweede kop, omdat ...")? Geeft (nummer, waar de rest begint) of None."""
+    m = re.match(rf"\W*(?:(?:de|variant|kop|optie|nummer|nr\.?)\s+)*({RANGWOORD}|[1-5](?=\s*(?:[-,.:;()]|$|omdat\b|want\b)))"
+                 r"(?!\w)(?:\s+(?:kop|variant|optie|plek)\b)?", t, re.I)
+    return (RANG[m.group(1).lower()], m.end()) if m else None
+
+
+def reden_van(aanrader):
+    """De reden uit de regel 'Aanrader:' als losse zin. Is de keuze er niet netjes af te halen, dan de hele zin."""
+    t = zonder_opmaak(aanrader)
+    voor = rang_vooraan(t)
+    if voor:
+        rest = t[voor[1]:]
+        if not rest.strip(" .,:;()-"):
+            return ""
+        if re.match(r"\s*(?:[,.:;(]|-\s|(?:omdat|want)\b)", rest):
+            t = re.sub(r"^[\s,.:;(-]+", "", rest)
+            if t.count(")") > t.count("("):
+                t = re.sub(r"\)([.!?]?)$", r"\1", t)
+            t = re.sub(r"^want\s+", "", t, flags=re.I)   # de rest blijft staan: "die pijn herkent bijna iedereen"
+    return met_punt(t[:1].upper() + t[1:])
 
 
 def welke(aanrader):
-    for woord, i in RANG:
-        if re.search(r"\b" + woord + r"\b", aanrader.lower()):
-            return i
+    """Welke variant wordt aangeraden: het rangwoord dat het vroegst in de zin staat, want de reden erna mag de andere
+    noemen ("de tweede, omdat de eerste te breed is"). Een afgewezen variant ("niet de eerste") telt niet, en een los
+    cijfer telt alleen vooraan of als er geen rangwoord is."""
+    t = zonder_opmaak(aanrader).lower()
+    voor = rang_vooraan(t)
+    if voor:
+        return voor[0]
+    for patroon in (rf"\b({RANGWOORD})\b", r"\b([1-5])\b"):
+        for m in re.finditer(patroon, t):
+            if not re.search(r"\b(?:niet|geen|dan|boven|plaats van)\s+(?:de\s+|variant\s+|kop\s+|optie\s+|nummer\s+)*$", t[:m.start()]):
+                return RANG[m.group(1)]
     return None
 
 
-def lees_plek(regels, vrij=False):
+def met_punt(zin):
+    zin = zin.strip()
+    return zin if not zin or zin[-1] in ".!?" else zin + "."
+
+
+def splits_aanrader(tekst):
+    """Haalt '(aanrader: reden)' achter een variant weg, ook met vette letters, een punt erachter of haakjes in de reden.
+    Geeft (tekst, reden), of (tekst, None) als het er niet staat."""
+    m = re.search(r"\s*[*_]*\(\s*[*_]*(?:mijn\s+|de\s+)?aanrader\b[*_]*\s*[:,]?\s*", tekst, re.I)
+    if not m:
+        return tekst, None
+    diep, eind = 1, len(tekst)
+    for i in range(m.end(), len(tekst)):
+        diep += {"(": 1, ")": -1}.get(tekst[i], 0)
+        if diep == 0:
+            eind = i
+            break
+    rest = tekst[eind + 1:].strip(" .*_")
+    kop = (tekst[:m.start()].rstrip() + (" " + rest if rest else "")).strip()
+    if kop.count("**") % 2:
+        kop = kop.replace("**", "")
+    return kop, zonder_opmaak(tekst[m.end():eind])
+
+
+def lees_plek(regels, vrij=False, meldingen=None):
     """Varianten voor de plek: de opsomming na de regel 'Voorstel voor de plek'. Alleen in een eigen sectie
     '## Je plek' (vrij) tellen alle opsommingstekens; in de onderbouwing staan er ook andere lijsten."""
     start = next((i for i, r in enumerate(regels) if re.match(r"^\s*\**voorstel voor de plek", r.strip(), re.I)), None)
     if start is None and not vrij:
         return [], ""
     blok = regels[start + 1:] if start is not None else regels
+    wat = "Voorstel voor de plek"
+    blok = voeg_samen(blok, lambda r: PUNT.match(r) or aanrader_regel(r) is not None, wat, meldingen)
     varianten, aanrader = [], ""
-    for r in blok:
+    for nr, r in enumerate(blok):
         s = r.strip()
         m = re.match(r"^[-*]\s+(.*)$", s)
+        keuze = aanrader_regel(s)
+        # "- Aanrader: de tweede" is de keuze; "- Aanrader: Ik help mensen die ..." is een variant met het label ervoor
+        if keuze is not None and not (m and re.match(r"(?:ik help|ik begeleid|wij|we|de praktijk|voor)\b", keuze, re.I)):
+            aanrader = keuze
+            continue
         if m:
             tekst, noot, aan = m.group(1).strip(), "", False
-            h = re.search(r"\s*\(([^()]*)\)\s*$", tekst)
-            if h:
+            if keuze is not None:
+                tekst, aan = keuze, True
+            tekst, reden = splits_aanrader(tekst)
+            h = re.search(r"\s*\(([^()]*)\)\s*$", tekst) if reden is None else None
+            if reden is not None:
+                aan, noot = True, reden
+            elif h:
                 noot, tekst = h.group(1).strip(), tekst[:h.start()].strip()
-                if noot.lower().startswith("aanrader"):
-                    aan, noot = True, noot.split(":", 1)[1].strip() if ":" in noot else ""
+            if noot:
                 noot = noot[:1].upper() + noot[1:]
                 if noot and noot[-1] not in ".!?":
                     noot += "."
             varianten.append({"tekst": tekst, "noot": noot, "aan": aan})
-        elif re.match(r"^aanrader\s*:", s, re.I):
-            aanrader = s.split(":", 1)[1].strip()
         elif varianten and s and start is not None:
+            # hierna komt gewone tekst. Staat er nog een opsomming zonder eigen inleiding ("Naar achteren:"), dan is dat
+            # misschien een variant.
+            for later in blok[nr:]:
+                if PUNT.match(later):
+                    if meldingen is not None and not s.startswith("#") and not s.rstrip("*_ ").endswith(":"):
+                        meldingen.append(f"{wat}: na de regel '{s[:60]}' staat nog een opsomming die niet in de pdf komt. Zijn het varianten, zet ze dan direct onder de andere.")
+                    break
+                s = later.strip() or s
             break
-    varianten = varianten[:3]
+    varianten = hoogstens(varianten, wat, meldingen)
     if aanrader and not any(v["aan"] for v in varianten):
         i = welke(aanrader)
         if i is not None and i < len(varianten):
@@ -339,10 +504,29 @@ def lees_plek(regels, vrij=False):
     return varianten, aanrader
 
 
-def lees_koppen(regels):
-    koppen = [r.strip().lstrip(">").strip() for r in regels if r.strip().startswith(">")][:3]
-    koppen = [k for k in koppen if k]
-    aanrader = next((r.split(":", 1)[1].strip() for r in regels if re.match(r"^\s*aanrader\s*:", r, re.I)), "")
+def lees_koppen(regels, meldingen=None):
+    wat = "Suggesties voor de kop"
+    def is_kop(r):
+        return bool(r.strip().lstrip("> ")) and r.strip().startswith(">") and aanrader_regel(r) is None
+    regels = voeg_samen(regels, lambda r: is_kop(r) or aanrader_regel(r) is not None or re.match(r"^\s*\**aanname", r, re.I), wat, meldingen)
+    koppen, vorige, melden = [], False, meldingen if meldingen is not None else []
+    for r in regels:
+        if not is_kop(r):
+            vorige = False
+            continue
+        kop = r.strip().lstrip(">").strip()
+        open_eind = vorige and not re.search(r"[.!?\u2026][\"\u201d'\u2019)*_`]*$", koppen[-1])
+        if open_eind and loopt_door(koppen[-1], kop):
+            koppen[-1] += " " + kop
+            melden.append(f"{wat}: de regel '{kop[:60]}' begint midden in een zin en is bij de kop erboven gezet. Is het een eigen kop, begin hem dan met een hoofdletter.")
+        else:
+            if open_eind and re.search(r"[.!?\u2026]$", kop):
+                melden.append(f"{wat}: kop {len(koppen)} eindigt zonder leesteken en de regel erna ('{kop[:60]}') wel. Is dat samen een kop, "
+                              "zet hem dan op een regel; nu tellen ze als twee koppen en kan de aanrader naar de verkeerde wijzen.")
+            koppen.append(kop)
+        vorige = True
+    koppen = hoogstens(koppen, wat, meldingen)
+    aanrader = next((a for a in map(aanrader_regel, regels) if a), "")
     aanname = any(re.match(r"^\s*\**aanname", r, re.I) for r in regels)
     i = welke(aanrader) if aanrader else None
     return koppen, aanrader, aanname, (i if i is not None and i < len(koppen) else None)
@@ -353,16 +537,23 @@ UITSLUIT = {("Droomresultaat", "e"), ("Garantie", "e"), ("Reden om nu", "d"), ("
 
 def lees_bewijs(regels):
     """Bewijs per antwoord uit ### Bewijs: {bouwsteen: {letter: (antwoord, tekst)}}."""
-    uit, huidig = {}, None
+    uit, huidig, letter = {}, None, None
     for r in regels:
         s = r.strip()
         if not s:
+            letter = None
             continue
         m = re.match(r"^[-*]\s*([a-e])\s*[:(]?\s*(ja|nee|j|n|\?)\s*\)?\s*[:,]?\s*(.*)$", s, re.I)
         if m and huidig:
             a = m.group(2).lower()
             uit[huidig][m.group(1).lower()] = ("j" if a in JA else "n" if a in NEE else "?", m.group(3).strip())
+            letter = m.group(1).lower()
             continue
+        if letter and not re.match(r"[-*#>|]", s) and (inspring(r) or loopt_door("", r)):
+            a, b = uit[huidig][letter]
+            uit[huidig][letter] = (a, (b + " " + s).strip())   # het vervolg van het citaat op de regel erboven
+            continue
+        letter = None
         naam = norm(re.sub(r"^\d+\.?\s*", "", s.strip("*#: ")))
         for b in BOUWSTENEN:
             if len(naam) >= 4 and (naam == norm(b[1]) or norm(b[1])[:6] == naam[:6]):
@@ -372,25 +563,29 @@ def lees_bewijs(regels):
     return uit
 
 
-def lees_voorbehoud(regels):
-    punten = [re.sub(r"^\s*[-*]\s+", "", r).strip() for r in regels if re.match(r"^\s*[-*]\s+", r)]
-    if punten:
-        return punten[:3]
+def lees_voorbehoud(regels, meldingen=None):
+    if any(PUNT.match(r) for r in regels):
+        return lees_punten(regels, "Wat je niet van mij moet aannemen", meldingen)
     proza = " ".join(r.strip() for r in regels if r.strip() and not r.startswith("Methode:"))
     uit, n = [], 0
     for zin in re.split(r"(?<=[.!?])\s+", proza):
         if not zin:
             continue
         if n and n + woorden(zin) > 60:
+            if meldingen is not None:
+                meldingen.append("Wat je niet van mij moet aannemen: de tekst is langer dan 60 woorden en is na een hele zin afgekapt. Maak er hoogstens drie punten van.")
             break
         uit.append(zin); n += woorden(zin)
     return [" ".join(uit)] if uit else []
 
 
-def lees_concurrentie(regels):
+def lees_concurrentie(regels, meldingen=None):
     c = {}
-    for r in regels:
-        m = re.match(r"^\s*[-*]?\s*(Gelezen|Iedereen zegt|Niemand zegt|Leer van)\s*:\s*(.+)$", r.strip(), re.I)
+    veld = re.compile(r"^\s*[-*]?\s*(Gelezen|Iedereen zegt|Niemand zegt|Leer van)\s*:\s*(.*)$", re.I)
+    for r in voeg_samen(regels, veld.match, "Concurrentie", meldingen, los=True):
+        m = veld.match(r.strip())
+        if m and not m.group(2).strip():
+            continue
         if m:
             c[m.group(1).lower()] = m.group(2).strip()
     return c
@@ -403,46 +598,68 @@ def stand(ja, getoetst):
     return "groen" if f >= 0.8 else "oranje" if f >= 0.4 else "rood"
 
 
-def lees_drie(regels):
-    items, huidig = [], None
+def lees_drie(regels, meldingen=None):
+    items, huidig, in_voorbeeld = [], None, False
     for r in regels:
         m = re.match(r"^\s*(\d+)\.\s+(.*)$", r)
         if m:
             huidig = {"tekst": m.group(2).strip(), "voorbeeld": []}
             items.append(huidig)
+            in_voorbeeld = False
             continue
         if huidig is None or not r.strip():
+            in_voorbeeld = False
             continue
         s = r.strip()
         w = re.match(r"^week\s*:\s*(\d+)", s, re.I)
         if w:
             huidig["week"] = int(w.group(1))
+            in_voorbeeld = False
         elif s.startswith(">"):
             huidig["voorbeeld"].append(s.lstrip(">").strip())
+            in_voorbeeld = True
+        elif in_voorbeeld and loopt_door(huidig["voorbeeld"][-1], s):
+            huidig["voorbeeld"][-1] += " " + s   # de tweede regel van het voorbeeld, zonder > ervoor
         else:
+            in_voorbeeld = False
             huidig["tekst"] += " " + s
     for it in items:
         m = re.match(r"^\*\*(.+?)\*\*\s*(.*)$", it["tekst"])
         it["kop"], it["rest"] = (m.group(1).rstrip("."), m.group(2)) if m else ("", it["tekst"])
-    return items[:3]
+    return hoogstens(items, "De drie dingen", meldingen)
 
 
-
-def lees_afzender(pad):
-    if not pad or not Path(pad).exists():
+def lees_afzender(pad, meldingen=None, gevraagd=False):
+    """De afzender uit een json-bestand. Lukt dat niet, dan komt de reden in de meldingen; het bestand is alleen
+    verplicht als er met --afzender om gevraagd is."""
+    meldingen = meldingen if meldingen is not None else []
+    if not pad or not Path(pad).is_file():
+        if gevraagd:
+            meldingen.append(f"Het afzenderbestand '{pad}' bestaat niet; de uitslag is gemaakt zonder afzender.")
         return None
     try:
-        a = json.loads(Path(pad).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        a = json.loads(Path(pad).read_text(encoding="utf-8-sig"))
+    except OSError:
+        meldingen.append(f"Het afzenderbestand '{pad}' is niet te lezen; de uitslag is gemaakt zonder afzender.")
         return None
+    except ValueError as fout:
+        plek = f" (kijk rond regel {fout.lineno})" if isinstance(fout, json.JSONDecodeError) else ""
+        meldingen.append(f"Het afzenderbestand '{pad}' is geen geldige json{plek}; de uitslag is gemaakt zonder afzender. "
+                         "Vaak ontbreekt er een komma of een aanhalingsteken.")
+        return None
+    if not isinstance(a, dict):
+        meldingen.append(f"Het afzenderbestand '{pad}' heeft niet de vorm uit SKILL.md; de uitslag is gemaakt zonder afzender.")
+        return None
+    for veld in ("naam", "rol", "mail", "foto", "kop", "tekst"):
+        if veld in a and not isinstance(a[veld], str):
+            meldingen.append(f"Afzender: het veld '{veld}' is geen tekst en is overgeslagen.")
+            del a[veld]
+    if a.get("pitch") and not isinstance(a["pitch"], dict):
+        meldingen.append("Afzender: het blok 'pitch' heeft niet de vorm uit SKILL.md en is overgeslagen.")
+        del a["pitch"]
     foto = a.get("foto")
     if foto:
-        fp = Path(foto)
-        if not fp.is_absolute():
-            fp = Path(pad).parent / fp
-        if fp.exists():
-            mime = mimetypes.guess_type(str(fp))[0] or "image/jpeg"
-            a["foto_src"] = f"data:{mime};base64," + base64.b64encode(fp.read_bytes()).decode()
+        a["foto_src"] = foto_src(foto, Path(pad).parent, "Afzender: de foto", meldingen)
     return a
 
 
@@ -491,16 +708,36 @@ def blokjes(checks, st):
     return f'<span class="seg {st}">' + "".join(f'<i class="{soort.get(c, "open")}"></i>' for c in volg) + "</span>"
 
 
-def foto_src(pad, basis):
+def beeld_soort(inhoud):
+    """Kijkt naar de eerste bytes, niet naar de naam: een iPhone-foto (HEIC) die .jpg heet, blijft een HEIC."""
+    if inhoud.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if inhoud.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if inhoud.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if inhoud[:4] == b"RIFF" and inhoud[8:12] == b"WEBP":
+        return "image/webp"
+    return ""
+
+
+def foto_src(pad, basis, wat, meldingen):
+    """De afbeelding als data-adres voor in de html. Lukt dat niet, dan leeg met de reden in de meldingen; 'wat' begint die zin."""
     if not pad:
         return ""
     fp = Path(pad)
     if not fp.is_absolute():
         fp = Path(basis) / fp
-    if not fp.exists():
+    try:
+        inhoud = fp.read_bytes()   # een map, een ontbrekend of een afgeschermd bestand geeft hier een fout
+    except (OSError, ValueError):
+        meldingen.append(f"{wat} '{pad}' is niet gevonden of niet te lezen en staat niet in de pdf.")
         return ""
-    mime = mimetypes.guess_type(str(fp))[0] or "image/jpeg"
-    return f"data:{mime};base64," + base64.b64encode(fp.read_bytes()).decode()
+    mime = beeld_soort(inhoud)
+    if not mime:
+        meldingen.append(f"{wat} '{pad}' is geen png, jpg, webp of gif en staat niet in de pdf. Een iPhone-foto (HEIC) sla je eerst op als jpg.")
+        return ""
+    return f"data:{mime};base64," + base64.b64encode(inhoud).decode()
 
 
 CSS = r"""
@@ -547,6 +784,7 @@ p,.leer,.punt span,.ruimtelijst span{text-wrap:pretty}
 h1{font-family:Archivo;font-weight:800;font-size:2.9rem;line-height:1.02;letter-spacing:-.028em;margin:.35rem 0 .3rem}
 .url{color:#4A5672;font-weight:500;font-size:.95rem}
 .pillen{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.8rem}
+.pillen .pil{white-space:normal;max-width:100%;overflow-wrap:anywhere;border-radius:1rem}
 .score{background:#0F1D36;color:#F2F4F9;border-radius:1.4rem;padding:1rem 1.15rem;position:relative;overflow:hidden;
  ;display:flex;flex-direction:column;gap:.55rem}
 .score>*{position:relative}
@@ -801,11 +1039,12 @@ PASKLAAR = """
 
 def bouw_html(tekst, afzender=None, afzender_basis=".", kort=False, meldingen=None, bron_map="."):
     meldingen = meldingen if meldingen is not None else []
-    d = lees(tekst)
+    d = lees(tekst, meldingen)
     titel = re.sub(r"(?<=\w)'(?=\w)", "\u2019", d["titel"] or "Praktijkscan")
     titel_kort = titel if len(titel) <= 44 else titel[:42].rstrip() + "\u2026"
     meta = d["meta"]
-    zakelijk = meta.get("doelgroep", "").lower().startswith(("zak", "b2b", "organ"))
+    doelgroep = re.sub(r"[*_`\[\]\"'\u201c\u201d\u2018\u2019]", "", meta.get("doelgroep", "")).strip().lower()
+    zakelijk = doelgroep.startswith(("zak", "b2b", "organ"))
     dg = "Z" if zakelijk else "P"
     if "gescoord" not in meta:
         meldingen.append("De regel 'Gescoord:' ontbreekt; zeg welk aanbod je scoorde.")
@@ -813,12 +1052,18 @@ def bouw_html(tekst, afzender=None, afzender_basis=".", kort=False, meldingen=No
         meldingen.append(f"De naam in de titel is {woorden(d['titel'])} woorden; houd het bij de naam van de praktijk (hoogstens vier woorden), anders loopt de kop over vier regels.")
     if "doelgroep" not in meta:
         meldingen.append("De regel 'Doelgroep: particulier' of 'Doelgroep: zakelijk' ontbreekt; ik reken met particulier.")
+    elif not zakelijk and not doelgroep.startswith("particulier"):
+        meldingen.append(f"Bij 'Doelgroep:' staat '{meta['doelgroep']}'; dat ken ik niet, dus ik reken met particulier. "
+                         "Betaalt een organisatie, zet er dan 'zakelijk' neer.")
+    elif "zakelijk" in doelgroep and "particulier" in doelgroep:
+        meldingen.append(f"Bij 'Doelgroep:' staan er twee; ik reken met {'zakelijk' if zakelijk else 'particulier'}. "
+                         "Maak voor de andere doelgroep een eigen scan.")
     stenen = lees_bouwstenen(sectie(d, "bouwstenen"), meldingen)
     eenzin = " ".join(x.strip() for x in sectie(d, "in één zin", "in een zin") if x.strip())
-    drie = lees_drie(sectie(d, "de drie dingen", "drie dingen"))
-    conc = lees_concurrentie(sectie(d, "concurrentie"))
-    werkt = [re.sub(r"^\s*[-*]\s+", "", r).strip() for r in sectie(d, "wat al werkt") if re.match(r"^\s*[-*]\s+", r)][:3]
-    letop = [re.sub(r"^\s*[-*]\s+", "", r).strip() for r in sectie(d, "let op") if re.match(r"^\s*[-*]\s+", r)][:3]
+    drie = lees_drie(sectie(d, "de drie dingen", "drie dingen"), meldingen)
+    conc = lees_concurrentie(sectie(d, "concurrentie"), meldingen)
+    werkt = lees_punten(sectie(d, "wat al werkt"), "Wat al werkt", meldingen)
+    letop = lees_punten(sectie(d, "let op"), "Let op", meldingen)
     datum, website, agenda = meta.get("datum", ""), meta.get("website", ""), meta.get("agenda", "")
 
     # scores
@@ -845,9 +1090,20 @@ def bouw_html(tekst, afzender=None, afzender_basis=".", kort=False, meldingen=No
     pct = round(100 * tot_ja / tot_get) if tot_get else 0
     band = next(b for b in BANDEN if pct >= b[0])
 
-    def gpct(g):
+    if not tot_get:
+        meldingen.append("Geen enkele vraag is met ja of nee beantwoord. De pdf toont daarom geen score; deze scan zegt niets over de site. "
+                         "Controleer eerst of de site te openen is en scoor hem opnieuw.")
+        meter_html = ""
+        band_html = '<div class="band">Geen score</div>'
+        bandsub = "Ik kon geen enkele vraag controleren. Deze scan zegt daarom niets over hoe goed de site is."
+    else:
+        meter_html = f'<div class="metervak">{meter(pct)}<div class="getal">{pct}<small>/100</small></div></div>'
+        band_html = f'<div class="band">{band[1]}</div>'
+        bandsub = f"Van de <b>{tot_get}</b> vragen die ik kon controleren, kregen er al <b>{tot_ja}</b> een ja. {band[2]}"
+
+    def gpct(g, erna=""):
         ja, get = per_groep[g]
-        return round(100 * ja / get) if get else 0
+        return f"{round(100 * ja / get)}%{erna}" if get else "onbekend"
 
     def label(ja, get, st):
         if st == "grijs":
@@ -859,19 +1115,27 @@ def bouw_html(tekst, afzender=None, afzender_basis=".", kort=False, meldingen=No
     bron = '<div class="bron">Methode: de Praktijkscan van Jens Kemna<br>Praktijkwerkbank, praktijkwerkbank.nl</div>'
     # de vierde pagina: plek, kop en wat de scan niet weet
     eigen = sectie(d, "je plek")
-    varianten, plek_aanrader = lees_plek(eigen, vrij=True) if eigen else lees_plek(onder(d, "de plek"))
-    kopvar, kop_aanrader, kop_aanname, kop_i = lees_koppen(onder(d, "suggesties voor de kop"))
-    voorbehoud = lees_voorbehoud(onder(d, "wat je niet van mij moet aannemen"))
+    pag3 = None if kort else meldingen   # met --kort komt deze pagina niet in de pdf en valt er dus ook niets weg
+    varianten, plek_aanrader = (lees_plek(eigen, vrij=True, meldingen=pag3) if eigen
+                                 else lees_plek(onder(d, "de plek"), meldingen=pag3))
+    kopvar, kop_aanrader, kop_aanname, kop_i = lees_koppen(onder(d, "suggesties voor de kop"), pag3)
+    voorbehoud = lees_voorbehoud(onder(d, "wat je niet van mij moet aannemen"), pag3)
     vier = not kort and bool(varianten or kopvar)
     n_pag = 4 if vier else 3
     nr_plek, nr_stenen = 3, n_pag
     persoonlijk = " ".join(x.strip() for x in sectie(d, "persoonlijk") if x.strip())
-    scherm = foto_src(meta.get("schermafbeelding"), bron_map)
-    if meta.get("schermafbeelding") and not scherm:
-        meldingen.append(f"De schermafbeelding '{meta['schermafbeelding']}' is niet gevonden naast het markdown-bestand.")
+    scherm = foto_src(meta.get("schermafbeelding"), bron_map, "De schermafbeelding", meldingen)
+    if kop_aanrader and kopvar and kop_i is None:
+        meldingen.append("Uit de regel 'Aanrader:' bij de koppen blijkt niet welke kop je aanraadt (de eerste, tweede of derde); ik toon de eerste.")
+    elif len(kopvar) > 1 and not kop_aanrader:
+        meldingen.append("Ik vind bij de koppen geen regel die met 'Aanrader:' begint; ik toon de eerste kop, zonder hem een aanrader te noemen.")
+    if plek_aanrader and varianten and not any(v["aan"] for v in varianten):
+        meldingen.append("Uit de regel 'Aanrader:' bij de plek blijkt niet welke variant je aanraadt; er staat nu bij geen van de varianten 'Aanrader'.")
+    elif not kort and len(varianten) > 1 and not any(v["aan"] for v in varianten):
+        meldingen.append("Ik vind bij de plek geen aanrader. Zet '(aanrader: waarom)' achter een variant, of een regel 'Aanrader: de tweede, omdat ...' eronder.")
     beste_kop = kopvar[kop_i if kop_i is not None else 0] if kopvar else ""
     voorna = bool(scherm and beste_kop)
-    if not scherm:
+    if not meta.get("schermafbeelding"):
         meldingen.append("Geen regel 'Schermafbeelding:' met de homepage op telefoonformaat; pagina 1 toont dan de grafiek in plaats van nu en straks.")
     if afzender and not persoonlijk:
         meldingen.append("Geen persoonlijke regel (## Persoonlijk): één of twee zinnen van de afzender over wat opviel.")
@@ -924,8 +1188,17 @@ def bouw_html(tekst, afzender=None, afzender_basis=".", kort=False, meldingen=No
         meldingen.append("Geen kopvarianten gevonden (regels met > onder ### Suggesties voor de kop).")
 
     # ---------- pagina 1: overzicht ----------
-    doelgroep_pil = ('<span class="pil glas">Doelgroep: <b>zakelijk</b>, de koper is een organisatie</span>' if zakelijk
-                     else '<span class="pil glas">Doelgroep: <b>particulier</b>, de cliënt betaalt zelf</span>')
+    # wie betaalt: na een komma in de regel Doelgroep mag een korte eigen uitleg staan ("particulier, het UWV betaalt")
+    betaler = "de koper is een organisatie" if zakelijk else "de cliënt betaalt zelf"
+    bekend = zakelijk or doelgroep.startswith("particulier")
+    if bekend and not ("zakelijk" in doelgroep and "particulier" in doelgroep):
+        eigen = re.sub(r"[*_`\[\]\"\u201c\u201d]", "", meta.get("doelgroep", "").partition(",")[2]).strip().rstrip(".")
+        if len(eigen.split()) > 8:
+            meldingen.append("De uitleg na de komma bij 'Doelgroep:' is langer dan acht woorden en komt niet in de pdf.")
+        elif eigen:
+            betaler = eigen
+    doelgroep_pil = (f'<span class="pil glas">Doelgroep: <b>{"zakelijk" if zakelijk else "particulier"}</b>, '
+                     f'{html.escape(betaler)}</span>')
     agenda_kort = re.split(r"[,.;]", agenda)[0].strip() if agenda else ""
     agenda_pil = f'<span class="pil glas">Agenda: <b>{inline(agenda_kort)}</b></span>' if agenda_kort else ""
 
@@ -936,7 +1209,7 @@ def bouw_html(tekst, afzender=None, afzender_basis=".", kort=False, meldingen=No
             f'<span class="gwaarde"><i class="stip {st}"></i>{"<b>%d</b> van %d" % (ja, get) if st != "grijs" else "onbekend"}</span></div>'
             for n, _, _, ja, get, st, ch, _ in data[g])
         grafiek += (f'<div class="ggroep"><div class="gkop"><span class="letter">{g}</span><b>{gnaam}</b>'
-                    f'<span class="gpct">{gpct(g)}% ja</span></div>{rijen}</div>')
+                    f'<span class="gpct">{gpct(g, " ja")}</span></div>{rijen}</div>')
 
     werkt_html = ""
     if werkt:
@@ -977,15 +1250,13 @@ def bouw_html(tekst, afzender=None, afzender_basis=".", kort=False, meldingen=No
     if voorna:
         delen = re.split(r"(?<=[.?!])\s+", beste_kop, maxsplit=1)
         k1, k2 = delen[0], (delen[1] if len(delen) > 1 else "")
-        reden = re.sub(r"^(de\s+)?(eerste|tweede|derde|[123])\s*[,:]?\s*", "", kop_aanrader, flags=re.I).strip()
-        reden = re.sub(r"^want\s+(die|deze|hij)\s+", "Hij ", reden, flags=re.I)   # na 'want' staat al een hoofdzin
-        reden = re.sub(r"^want\s+", "", reden, flags=re.I)
-        if reden:
-            reden = reden[:1].upper() + reden[1:] + ("" if reden[-1] in ".!?" else ".")
-        waarom_html = ('<div class="waarom"><b>Waarom deze kop?</b> ' + (inline(reden) + " " if reden else "")
-                       + f'Op pagina {nr_plek if vier else 2} staan nog {"twee" if len(kopvar) == 3 else "meer"} varianten.</div>') if len(kopvar) > 1 or reden else ""
+        reden = reden_van(kop_aanrader) if kop_i is not None else ""
+        # met --kort staan de andere koppen niet in de pdf, dus dan ook geen verwijzing
+        meer = {2: f"Op pagina {nr_plek} staat nog een andere variant.", 3: f"Op pagina {nr_plek} staan nog twee varianten."}.get(len(kopvar), "") if vier else ""
+        waarom_html = ('<div class="waarom">' + (f"<b>Waarom deze kop?</b> {inline(reden)} " if reden else "") + meer + "</div>") if meer or reden else ""
+        welke_kop = "de kop die ik zou aanraden" if kop_i is not None or len(kopvar) == 1 else "de eerste kop uit de voorstellen"
         links_html = f"""<div class="voorna glas"><div class="ghd"><h2>Je eerste scherm, nu en straks</h2>
-<span class="schaal">Links je homepage op een telefoon, zonder scrollen. Rechts een schets met de kop die ik zou aanraden; je eigen foto en kleuren blijven.</span></div>
+<span class="schaal">Links je homepage op een telefoon, zonder scrollen. Rechts een schets met {welke_kop}; je eigen foto en kleuren blijven.</span></div>
 <div class="telefoons">
 <figure><div class="tel"><img src="{scherm}" alt=""></div><figcaption><b>Nu</b></figcaption></figure>
 <figure><div class="tel schets"><div class="sch-top"><img src="{scherm}" alt=""></div><div class="sch-in"><h4>{inline(k1)}</h4>{f'<p>{inline(k2)}</p>' if k2 else ''}<span class="sch-knop"></span><div class="sch-foto"><svg viewBox="0 0 24 24" fill="none" stroke="#A9B2C4" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c.8-3.6 3.8-5.5 7.5-5.5s6.7 1.9 7.5 5.5"/></svg><small>jouw foto</small></div></div></div><figcaption><b>Zo zou het kunnen</b></figcaption></figure>
@@ -1007,9 +1278,9 @@ def bouw_html(tekst, afzender=None, afzender_basis=".", kort=False, meldingen=No
     <div class="links"><span class="kicker">Het overzicht</span><h1>{html.escape(titel)}</h1>
       <div class="url">{html.escape(website)}</div><div class="pillen">{doelgroep_pil}{agenda_pil}</div></div>
     <div class="score"><span class="kicker">Totaalscore</span>
-      <div class="scorerij"><div class="metervak">{meter(pct)}<div class="getal">{pct}<small>/100</small></div></div>
-      <div class="band">{band[1]}</div></div>
-      <div class="bandsub">Van de <b>{tot_get}</b> vragen die ik kon controleren, kregen er al <b>{tot_ja}</b> een ja. {band[2]}</div>
+      <div class="scorerij"{'' if meter_html else ' style="grid-template-columns:minmax(0,1fr)"'}>{meter_html}
+      {band_html}</div>
+      <div class="bandsub">{bandsub}</div>
     </div>
   </section>
   {pers_html}
@@ -1025,7 +1296,7 @@ def bouw_html(tekst, afzender=None, afzender_basis=".", kort=False, meldingen=No
     koppen = ""
     for g, gnaam, vraag in GROEPEN:
         koppen += (f'<div class="kolomkop"><div class="rij1"><span class="letter">{g}</span><h3>{gnaam}</h3>'
-                   f'<span class="gp">{gpct(g)}%</span></div><div class="vraag">{vraag}</div></div>')
+                   f'<span class="gp">{gpct(g) if per_groep[g][1] else ""}</span></div><div class="vraag">{vraag}</div></div>')
     kaarten = ""
     for i in range(4):
         for g, _, _ in GROEPEN:
@@ -1068,49 +1339,55 @@ def bouw_html(tekst, afzender=None, afzender_basis=".", kort=False, meldingen=No
 
     slot = ""
     if afzender and afzender.get("pitch"):
-        p = dict(afzender["pitch"])
-        # perioden: velden die tot en met een datum gelden (bijvoorbeeld een early-birdprijs); na de laatste datum geldt "daarna"
-        vandaag = datetime.date.today().isoformat()
-        perioden = sorted(p.get("perioden", []), key=lambda x: x.get("tot", ""))
-        geldig = next((x for x in perioden if vandaag <= x.get("tot", "")), None)
-        if geldig:
-            p.update({k: v for k, v in geldig.items() if k != "tot"})
-        elif perioden and p.get("daarna"):
-            p.update(p["daarna"])
-        pf = foto_src(p.get("foto"), afzender_basis) or afzender.get("foto_src", "")
-        punten = "".join(f'<div class="p4"><span class="ic">{icoon(x.get("icoon", ""))}</span><div><b>{html.escape(x.get("titel", ""))}</b>'
-                         f'<span>{html.escape(x.get("tekst", ""))}</span></div></div>' for x in p.get("punten", [])[:4])
-        weken = {int(w.get("nr", 0)): w for w in p.get("weken", [])}
-        gekoppeld = [(n, it, weken[it["week"]]) for n, it in enumerate(drie, 1) if it.get("week") in weken]
-        puntenkop = ""
-        if gekoppeld:
-            puntenkop = f'<div class="pkop">{html.escape(p.get("wekenkop", "Jouw drie dingen in het programma"))}</div>'
-            punten = "".join(f'<div class="p4"><span class="ic num">{n}</span><div><b>{inline(it["kop"])}</b>'
-                             f'<span>Week {w.get("nr")}{", " + html.escape(w["datum"]) if w.get("datum") else ""}: {html.escape(w.get("titel", ""))}</span></div></div>'
-                             for n, it, w in gekoppeld)
-            if p.get("wekenslot"):
-                x = p["wekenslot"]
-                punten += (f'<div class="p4"><span class="ic">{icoon(x.get("icoon", "skills"))}</span><div><b>{html.escape(x.get("titel", ""))}</b>'
-                           f'<span>{html.escape(x.get("tekst", ""))}</span></div></div>')
-        bewijs_html = f'<p class="pbewijs">{inline(p["bewijs"])}</p>' if p.get("bewijs") else ""
-        reactie_html = ""
-        if p.get("reactie"):
-            r = p["reactie"]
-            reactie_html = f'<p class="preactie">\u201c{html.escape(r.get("tekst", ""))}\u201d <span>{html.escape(r.get("wie", ""))}</span></p>'
-        knop2 = ""
-        if p.get("knop2") and p.get("link2"):
-            knop2 = f'<a class="knop tweede" href="{html.escape(p["link2"], quote=True)}">{html.escape(p["knop2"])}</a>'
-        feiten = "".join(f"<span>{html.escape(f)}</span>" for f in p.get("feiten", []))
-        link = html.escape(p.get("link", ""), quote=True)
-        slot = f"""<section class="pitch">
-  {f'<img class="pfoto" src="{pf}" alt="">' if pf else '<div></div>'}
-  <div><span class="kicker">{html.escape(p.get('kicker', ''))}</span><h2>{html.escape(p.get('kop', ''))}</h2>
-    <p class="pintro">{html.escape(p.get('tekst', ''))}</p>{bewijs_html}{puntenkop}<div class="punten4">{punten}</div><div class="feiten">{feiten}</div>{reactie_html}</div>
-  <div class="pvoet"><div class="prijs"><b>{html.escape(p.get('prijs', ''))}</b><span>{html.escape(p.get('garantie', ''))}</span></div>
-    <div class="knopvak"><div class="knoppen"><a class="knop" href="{link}">{html.escape(p.get('knop', 'Bekijk het programma'))}<i>{PIJL}</i></a>{knop2}</div>
-    <small>{html.escape(p['klein']) if p.get('klein') else html.escape(p.get('linktekst', '')) + ((' of mail ' + html.escape(afzender['mail'])) if afzender.get('mail') else '')}</small></div></div>
-</section>"""
-    elif afzender:
+        try:
+            p = dict(afzender["pitch"])
+            # perioden: velden die tot en met een datum gelden (bijvoorbeeld een early-birdprijs); na de laatste datum geldt "daarna"
+            vandaag = datetime.date.today().isoformat()
+            perioden = sorted(p.get("perioden", []), key=lambda x: x.get("tot", ""))
+            geldig = next((x for x in perioden if vandaag <= x.get("tot", "")), None)
+            if geldig:
+                p.update({k: v for k, v in geldig.items() if k != "tot"})
+            elif perioden and p.get("daarna"):
+                p.update(p["daarna"])
+            pf = foto_src(p.get("foto"), afzender_basis, "Afzender: de foto uit het blok 'pitch'", meldingen)
+            pf = pf or afzender.get("foto_src", "")
+            punten = "".join(f'<div class="p4"><span class="ic">{icoon(x.get("icoon", ""))}</span><div><b>{html.escape(x.get("titel", ""))}</b>'
+                             f'<span>{html.escape(x.get("tekst", ""))}</span></div></div>' for x in p.get("punten", [])[:4])
+            weken = {int(w.get("nr", 0)): w for w in p.get("weken", [])}
+            gekoppeld = [(n, it, weken[it["week"]]) for n, it in enumerate(drie, 1) if it.get("week") in weken]
+            puntenkop = ""
+            if gekoppeld:
+                puntenkop = f'<div class="pkop">{html.escape(p.get("wekenkop", "Jouw drie dingen in het programma"))}</div>'
+                punten = "".join(f'<div class="p4"><span class="ic num">{n}</span><div><b>{inline(it["kop"])}</b>'
+                                 f'<span>Week {w.get("nr")}{", " + html.escape(w["datum"]) if w.get("datum") else ""}: {html.escape(w.get("titel", ""))}</span></div></div>'
+                                 for n, it, w in gekoppeld)
+                if p.get("wekenslot"):
+                    x = p["wekenslot"]
+                    punten += (f'<div class="p4"><span class="ic">{icoon(x.get("icoon", "skills"))}</span><div><b>{html.escape(x.get("titel", ""))}</b>'
+                               f'<span>{html.escape(x.get("tekst", ""))}</span></div></div>')
+            bewijs_html = f'<p class="pbewijs">{inline(p["bewijs"])}</p>' if p.get("bewijs") else ""
+            reactie_html = ""
+            if p.get("reactie"):
+                r = p["reactie"]
+                reactie_html = f'<p class="preactie">\u201c{html.escape(r.get("tekst", ""))}\u201d <span>{html.escape(r.get("wie", ""))}</span></p>'
+            knop2 = ""
+            if p.get("knop2") and p.get("link2"):
+                knop2 = f'<a class="knop tweede" href="{html.escape(p["link2"], quote=True)}">{html.escape(p["knop2"])}</a>'
+            feiten = "".join(f"<span>{html.escape(f)}</span>" for f in p.get("feiten", []))
+            link = html.escape(p.get("link", ""), quote=True)
+            slot = f"""<section class="pitch">
+      {f'<img class="pfoto" src="{pf}" alt="">' if pf else '<div></div>'}
+      <div><span class="kicker">{html.escape(p.get('kicker', ''))}</span><h2>{html.escape(p.get('kop', ''))}</h2>
+        <p class="pintro">{html.escape(p.get('tekst', ''))}</p>{bewijs_html}{puntenkop}<div class="punten4">{punten}</div><div class="feiten">{feiten}</div>{reactie_html}</div>
+      <div class="pvoet"><div class="prijs"><b>{html.escape(p.get('prijs', ''))}</b><span>{html.escape(p.get('garantie', ''))}</span></div>
+        <div class="knopvak"><div class="knoppen"><a class="knop" href="{link}">{html.escape(p.get('knop', 'Bekijk het programma'))}<i>{PIJL}</i></a>{knop2}</div>
+        <small>{html.escape(p['klein']) if p.get('klein') else html.escape(p.get('linktekst', '')) + ((' of mail ' + html.escape(afzender['mail'])) if afzender.get('mail') else '')}</small></div></div>
+    </section>"""
+        except (AttributeError, KeyError, TypeError, ValueError):
+            slot = ""
+            meldingen.append("Afzender: in het blok 'pitch' staat een veld dat niet de vorm uit SKILL.md heeft (vaak een getal zonder "
+                             "aanhalingstekens); de uitslag is gemaakt met de gewone afzenderkaart.")
+    if afzender and not slot:
         foto = f'<img src="{afzender["foto_src"]}" alt="">' if afzender.get("foto_src") else ""
         mail = html.escape(afzender.get("mail", ""))
         slot = f"""<section class="afzender"{'' if foto else ' style="grid-template-columns:1fr auto"'}>{foto}
@@ -1141,16 +1418,16 @@ def bouw_html(tekst, afzender=None, afzender_basis=".", kort=False, meldingen=No
 
         plek_blok = ""
         if varianten:
-            slotr = (f'<div class="slotregel"><b>Aanrader:</b> {inline(plek_aanrader)}</div>' if plek_aanrader
+            slotr = (f'<div class="slotregel"><b>Aanrader:</b> {inline(met_punt(plek_aanrader))}</div>' if plek_aanrader
                      else '<div class="slotregel">De keuze is aan jou. De plek is wat je vooraan zet, niet wat je weigert.</div>')
             plek_blok = ('<section class="blok glas"><span class="kicker">Je plek</span><h3>Voor wie je er bent, in één zin</h3>'
                          '<div class="intro">Zo zou je in één zin kunnen zeggen voor wie je er bent en waarmee.</div>'
                          + varlijst(varianten) + slotr + "</section>")
         kop_blok = ""
         if kopvar:
-            herkomst = ("Dit zijn aannames, gebouwd op wat er nu op je site staat. Leg ze naast wat cliënten je letterlijk schreven."
+            herkomst = ("Dit zijn aannames, gebouwd op wat er nu op je site staat. Leg ze naast wat " + ("opdrachtgevers" if zakelijk else "cliënten") + " je letterlijk schreven."
                         if kop_aanname else "Lees ze hardop en vervang elk woord dat niet van jou is.")
-            slotr = f'<div class="slotregel">{("<b>Aanrader:</b> " + inline(kop_aanrader) + " ") if kop_aanrader else ""}{herkomst}</div>'
+            slotr = f'<div class="slotregel">{("<b>Aanrader:</b> " + inline(met_punt(kop_aanrader)) + " ") if kop_aanrader else ""}{herkomst}</div>'
             kop_blok = ('<section class="blok glas donker"><span class="kicker">Je kop</span><h3>Zo zou je kop kunnen luiden</h3>'
                         '<div class="intro">Voorbeelden voor de eerste regels van je homepage, elk met een andere ingang.</div>'
                         + varlijst([{"tekst": k, "noot": "", "aan": False} for k in kopvar], kop_i) + slotr + "</section>")
@@ -1164,7 +1441,7 @@ def bouw_html(tekst, afzender=None, afzender_basis=".", kort=False, meldingen=No
 <div class="blad vast">
   {kopbalk(f'<span class="pil amber">Plek en kop</span><span>{html.escape(titel_kort)}</span><span>Pagina {nr_plek} van {n_pag}</span>')}
   <section class="paginakop"><span class="kicker">Plek en kop</span><h2>Waar je staat, en hoe je het <span>zegt</span></h2>
-  <p>Dit zijn voorstellen, geen eindtekst. Jij kent je cliënten; kies wat klopt en schrijf het in je eigen woorden.</p></section>
+  <p>Dit zijn voorstellen, geen eindtekst. Jij kent je {"opdrachtgevers" if zakelijk else "cliënten"}; kies wat klopt en schrijf het in je eigen woorden.</p></section>
   <section class="tweekol"{enkel}>{plek_blok}{kop_blok}</section>
   {weet}
   {slot}
@@ -1216,7 +1493,7 @@ def maak_pdf(html_pad, pdf_pad):
     """Geeft (gelukt, foutmelding, paginamaten). Paginamaten: per pagina (lettergrootte in punten, past ja of nee)."""
     chrome = vind_chrome()
     if not chrome:
-        return False, "Geen Chrome, Chromium, Brave of Edge gevonden.", []
+        return False, "Geen Chrome, Chromium, Brave of Edge gevonden", []
     uri = Path(html_pad).resolve().as_uri()
     maten = []
     with tempfile.TemporaryDirectory() as profiel:
@@ -1227,14 +1504,33 @@ def maak_pdf(html_pad, pdf_pad):
             maten = [(float(u), p == "ja") for u, p in re.findall(r'data-u="([\d.]+)" data-past="(ja|nee)"', dom)]
         except (subprocess.SubprocessError, OSError, ValueError):
             maten = []
-        cmd = basis + ["--no-pdf-header-footer", f"--print-to-pdf={pdf_pad}", "--run-all-compositor-stages-before-draw", uri]
+        # eerst naar een eigen tijdelijk bestand: een oude pdf op de doelplek mag niet voor een nieuwe doorgaan
+        proef = Path(profiel) / "uitslag.pdf"
+        cmd = basis + ["--no-pdf-header-footer", f"--print-to-pdf={proef}", "--run-all-compositor-stages-before-draw", uri]
         try:
             subprocess.run(cmd, check=True, capture_output=True, timeout=120)
         except subprocess.CalledProcessError as e:
-            return False, (e.stderr or b"").decode("utf-8", "ignore")[-500:], maten
+            return False, (e.stderr or b"").decode("utf-8", "ignore").strip()[-500:] or f"Chrome stopte met foutcode {e.returncode}", maten
         except subprocess.TimeoutExpired:
-            return False, "Chrome reageerde niet binnen twee minuten.", maten
-    return Path(pdf_pad).exists(), "", maten
+            return False, "Chrome reageerde niet binnen twee minuten", maten
+        except OSError as e:
+            return False, f"Chrome startte niet: {e.strerror or e}", maten
+        inhoud = proef.read_bytes() if proef.is_file() else b""
+        if not inhoud.startswith(b"%PDF"):
+            return False, "Chrome schreef geen pdf", maten
+        try:
+            Path(pdf_pad).write_bytes(inhoud)
+        except OSError as e:
+            return False, f"ik kon de pdf niet opslaan op {pdf_pad}: {e.strerror or e}. Staat hij nog open in een ander programma?", maten
+    return True, "", maten
+
+
+def zelfde_bestand(a, b):
+    """Ook waar als het pad anders geschreven is, een koppeling is of alleen in hoofdletters verschilt."""
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return Path(a).resolve() == Path(b).resolve()
 
 
 def main():
@@ -1248,24 +1544,38 @@ def main():
     a = ap.parse_args()
 
     afz_pad = Path(a.afzender) if a.afzender else SKILL / "afzender.json"
-    afz = None if a.zonder_afzender else lees_afzender(afz_pad)
+    meldingen = []
+    afz = None if a.zonder_afzender else lees_afzender(afz_pad, meldingen, gevraagd=bool(a.afzender))
 
     bron = Path(a.scan)
     if not bron.is_file():
         sys.exit(f"Geen pdf gemaakt: het bestand '{bron}' bestaat niet. Geef het markdown-bestand met de uitslag mee.")
     try:
-        tekst = bron.read_text(encoding="utf-8")
+        tekst = bron.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError) as fout:
         sys.exit(f"Geen pdf gemaakt: ik kan '{bron}' niet lezen als tekst ({fout}).")
     if not lees_bouwstenen(sectie(lees(tekst), "bouwstenen")):
         sys.exit("Geen pdf gemaakt: ik vind geen tabel onder '## Bouwstenen' met de twaalf bouwstenen en hun antwoorden "
                  "(j, n of ?). Het bestand volgt het format uit SKILL.md, stap 4, niet (een scan van voor versie 3 kan niet).")
-    meldingen = []
+    pdf_pad = Path(a.uit) if a.uit else bron.with_suffix(".pdf")
+    if a.uit and (pdf_pad.is_dir() or not pdf_pad.name):
+        sys.exit(f"Geen pdf gemaakt: bij --uit staat een map in plaats van een bestandsnaam ({a.uit}).")
+    html_pad = pdf_pad.with_suffix(".html")
+    doelmap = pdf_pad.resolve().parent
+    if not doelmap.is_dir():
+        sys.exit(f"Geen pdf gemaakt: de map '{doelmap}' bestaat niet. Maak hem eerst aan of kies een andere plek bij --uit.")
+    schrijf = html_pad if a.html else pdf_pad
+    if not os.access(schrijf if schrijf.exists() else doelmap, os.W_OK):
+        sys.exit(f"Geen pdf gemaakt: ik mag niet schrijven op deze plek ({schrijf}). Kies een andere plek met --uit.")
+    scherm = lees(tekst)["meta"].get("schermafbeelding")
+    invoer = [bron, afz_pad] + ([bron.resolve().parent / scherm] if scherm else [])
+    if any(zelfde_bestand(schrijf, i) for i in invoer):
+        sys.exit(f"Geen pdf gemaakt: '{schrijf}' is een bestand dat ik als invoer lees; dan zou ik het overschrijven. Kies een andere naam met --uit.")
+    if any(zelfde_bestand(html_pad, i) for i in invoer):
+        html_pad = html_pad.with_name(html_pad.stem + "-uitslag.html")   # alleen nodig als de pdf niet lukt
     h = bouw_html(tekst, afzender=afz, afzender_basis=afz_pad.parent, kort=a.kort, meldingen=meldingen, bron_map=bron.resolve().parent)
     for m in meldingen:
         print("Let op: " + m, file=sys.stderr)
-    pdf_pad = Path(a.uit) if a.uit else bron.with_suffix(".pdf")
-    html_pad = pdf_pad.with_suffix(".html")
     if a.html:
         html_pad.write_text(h, encoding="utf-8")
         print(f"Html geschreven: {html_pad}")

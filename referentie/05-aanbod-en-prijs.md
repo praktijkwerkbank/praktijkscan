@@ -99,6 +99,12 @@ Op de site, in deze volgorde: tarief per sessie van zoveel minuten, hoe en wanne
 
 Eén regel in de uitslag maakt het concreet: bij een traject van 6 x 95 euro en 4 nieuwe cliënten per maand komt er 2.280 euro per maand bij; voor 4.000 euro zijn er 8 nodig. Prijs is een sterkere hefboom dan aantallen: 10 procent hoger tarief telt harder dan 10 procent meer cliënten, en het kost geen extra uur.
 
+### Hoeveel nieuwe cliënten zijn er nodig om vol te blijven?
+
+Geen vast getal, wel een som met twee knoppen: hoeveel sessies per week de praktijkhouder wil geven, en hoeveel sessies een cliënt gemiddeld komt. Sessies per week gedeeld door sessies per cliënt is het aantal nieuwe cliënten per week; maal ruim vier is per maand. Een voorbeeld: wie 12 sessies per week wil geven en cliënten gemiddeld 6 keer ziet, heeft twee nieuwe cliënten per week nodig, bijna negen per maand. Komen cliënten gemiddeld 12 keer, dan is het de helft: ruim vier per maand. Deel daarna door het aandeel aanvragen dat cliënt wordt (intakevraag 6): wordt de helft van de aanvragen cliënt, dan zijn er twee keer zoveel aanvragen nodig. Reken er wat ruimte bij, zodat een rustige maand niet meteen een gat in de agenda geeft.
+
+Drie dingen die de som eerlijk maken. Cliënten die na een of twee keer wegblijven drukken het gemiddelde, en dan zijn er meer intakes nodig; vaak is het goedkoper dat gat te dichten met een helderder beeld vooraf van wat iemand in de eerste sessie krijgt (`07-volgende-stap.md`). Reken afzeggingen en uitval mee, liefst in het tarief en niet door de agenda te overboeken. En de som zegt ook hoe lang vollopen duurt: bij een gelijkmatige instroom duurt het ongeveer zo lang als een gemiddeld traject. Wie cliënten een half jaar ziet, zit dus pas na ongeveer een half jaar vol. Wie dat vooraf weet, raakt onderweg minder snel ontmoedigd en kan zijn geld en een eventuele baan ernaast daarop plannen.
+
 ## Bij welke bouwsteen dit hoort
 
 Bouwstenen Pakket en naam, Prijs en Reden om nu (B). De checks en de scoreregels staan alleen in `08-scoringslijst.md`.
